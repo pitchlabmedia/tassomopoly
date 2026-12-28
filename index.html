@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Gioco tra amici</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;background:#2a170d;color:#ffe9b8;font:700 18px/1.4 system-ui,sans-serif;text-align:center}progress{width:220px;accent-color:#e9b83f}</style></head>
+<body><p id="t">Apparecchio il tavolo…</p><progress id="p" max="1" value="0"></progress>
+<script>
+(async () => {
+  const t = document.getElementById('t'), p = document.getElementById('p'), no = m => { t.textContent = m; p.remove(); };
+  let k = location.hash.slice(1); try { k = k || localStorage.getItem('tasso.chiave') || ''; } catch {}
+  if (!/^[\w-]{22}$/.test(k)) return no('Ti serve il link completo: chiedilo a chi ti ha invitato.');
+  try {
+    const r = await fetch('gioco.bin', { cache:'no-cache' }); if (!r.ok) throw 0; const tot = +r.headers.get('content-length') || 9e5, parti = []; let n = 0;
+    for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parti.push(value); n += value.length; p.value = Math.min(1, n / tot); }
+    const u = new Uint8Array(await new Blob(parti).arrayBuffer()), raw = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    let chiaro; try { chiaro = await crypto.subtle.decrypt({ name:'AES-GCM', iv:u.slice(0, 12) }, await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), u.slice(12)); } catch { return no('Questo link non è valido: fattelo rimandare.'); }
+    const html = await new Response(new Blob([chiaro]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    try { localStorage.setItem('tasso.chiave', k); } catch {}
+    window.CHIAVE = k; window.LINK = location.href.split('#')[0] + '#' + k; document.open(); document.write(html); document.close();
+  } catch { no('Connessione assente: riprova tra poco.'); }
+})();
+</script></body></html>
